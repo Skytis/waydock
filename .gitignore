@@ -1,0 +1,26 @@
+# AppImage/PyInstaller output and downloaded build tools
+/AppDir/
+/build/
+/dist/
+/*.AppImage
+/appimagetool
+/appimagetool.download
+/waydock.spec
+/.build-venv/
+
+# Local environments and Python caches
+/.venv/
+__pycache__/
+*.py[cod]
+
+# Local agent configuration
+/.agents/
+/.codex/
+/.aws/
+
+# Local credentials and profile exports (URLs may contain session tokens)
+.env
+.env.*
+!.env.example
+/config.json
+/waydock-profiles*.json
