@@ -116,12 +116,52 @@ class ToggleTests(unittest.TestCase):
         self.assertEqual(cfg['toggle_mode'], 'hide')
         dialog.deleteLater()
 
+    def test_kwin_skips_occupied_script_paths_and_unloads_only_its_helpers(self):
+        helper = PlasmaToggle()
+        names, runs, unloaded = [], [], []
+
+        def call(path, interface, method, arguments):
+            if method == 'Introspect':
+                self.assertEqual(path, '/Scripting')
+                return ['<node><node name="Script2"/><node name="Script3"/></node>']
+            if method == 'loadScript':
+                names.append(arguments[1])
+                return [1 + len(names)]
+            if method == 'run':
+                runs.append(path)
+            if method == 'unloadScript':
+                unloaded.append(arguments[0])
+
+        with patch.object(helper, 'ensure_available'), patch.object(helper, 'call', side_effect=call):
+            helper.run()
+        self.assertEqual(runs, ['/Scripting/Script4'])
+        self.assertEqual(len(set(names)), 3)
+        self.assertEqual(unloaded, names[::-1])
+
+    def test_kwin_repeated_occupied_id_fails_without_running_another_script(self):
+        helper = PlasmaToggle()
+        calls = []
+
+        def call(path, interface, method, arguments):
+            calls.append(method)
+            if method == 'Introspect':
+                return ['<node><node name="Script1"/></node>']
+            if method == 'loadScript':
+                return [1]
+
+        with patch.object(helper, 'ensure_available'), patch.object(helper, 'call', side_effect=call):
+            with self.assertRaisesRegex(PlasmaUnavailable, 'free script ID'):
+                helper.run()
+        self.assertEqual(calls, ['Introspect', 'loadScript', 'loadScript', 'unloadScript', 'unloadScript'])
+
     def test_kwin_helper_is_unloaded_and_file_removed_after_run_failure(self):
         helper = PlasmaToggle()
         seen_paths = []
         calls = []
         def call(path, interface, method, arguments):
             calls.append(method)
+            if method == 'Introspect':
+                return ['<node/>']
             if method == 'loadScript':
                 script_path = Path(arguments[0])
                 seen_paths.append(script_path)
